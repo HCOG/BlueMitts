@@ -43,4 +43,4 @@ if [[ -e "$out/BlueMitts.app" ]]; then
 fi
 mv "$app" "$out/BlueMitts.app"
 if [[ ! -e "$stage/previous.app" ]]; then rmdir "$stage"; fi
-echo "已构建 $rid。启动请运行 open build/macos/BlueMitts.app"
+printf '已构建 %s。启动请运行 open build/macos/BlueMitts.app\n' "$rid"
