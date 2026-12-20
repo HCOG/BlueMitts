@@ -183,20 +183,7 @@ public partial class Gallery : Window
 
     void AddCard(Mood mood)
     {
-        var (hint, detail) = mood switch
-        {
-            Mood.Idle => ("收工待命 · 90 秒无事件", "最后一只桌宠收工后待命，或当前对话超过 90 秒未收到 Cursor 事件"),
-            Mood.Busy => ("提交指令 · 工具返回", "beforeSubmitPrompt、postToolUse、postToolUseFailure、subagentStop 或其他工具"),
-            Mood.Read => ("Read · Grep · WebSearch", "preToolUse · Read、Grep、Glob、SemanticSearch、WebSearch、WebFetch、ReadFile"),
-            Mood.Write => ("Write · Edit · 文件修改", "preToolUse · Write、Edit、Delete、EditNotebook、StrReplace、ApplyPatch，或 afterFileEdit"),
-            Mood.Shell => ("Shell · Bash", "preToolUse · Shell、Bash"),
-            Mood.Mcp => ("外部工具", "preToolUse · 名称以 MCP 开头的工具"),
-            Mood.Helper => ("Task · subagentStart", "subagentStart 或 preToolUse · Task"),
-            Mood.Done => ("stop · completed", "stop · completed"),
-            Mood.Cancel => ("aborted · sessionEnd", "stop · aborted 等，或 sessionEnd"),
-            Mood.Error => ("stop · error", "stop · error"),
-            _ => throw new ArgumentOutOfRangeException(nameof(mood))
-        };
+        var (hint, detail) = Pet.Hint(mood);
         int i = (int)mood;
         var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         images[i] = new Image { Width = 122, Height = 122 };

@@ -58,23 +58,30 @@ record Signal(string Chat, string Turn, Mood Mood, string Kind, string ToolId, l
 
 static class Bridge
 {
-    static string PipeName => "BlueMitts.v1." + WindowsIdentity.GetCurrent().User!.Value;
-    public static async Task Send(Signal signal)
+    // Keep the Windows endpoint compatible with existing WPF Hooks. Unix socket paths
+    // have a short byte limit, especially under the per-user macOS temporary directory.
+    static readonly string UserKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName)))[..12];
+    static string PipeName => OperatingSystem.IsWindows()
+        ? "BlueMitts.v1." + WindowsIdentity.GetCurrent().User!.Value : "bm1-" + UserKey;
+    internal static string MutexName(string name) => OperatingSystem.IsWindows()
+        ? @"Local\BlueMitts." + name : "BlueMitts." + name + "." + UserKey;
+
+    public static async Task Send(Signal signal, string? endpoint = null)
     {
-        using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out,
+        using var pipe = new NamedPipeClientStream(".", endpoint ?? PipeName, PipeDirection.Out,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         using var timeout = new CancellationTokenSource(350);
         await pipe.ConnectAsync(180, timeout.Token);
         await pipe.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(signal), timeout.Token);
     }
 
-    public static async Task Listen(Action<Signal> callback, CancellationToken token)
+    public static async Task Listen(Action<Signal> callback, CancellationToken token, string? endpoint = null)
     {
         while (!token.IsCancellationRequested)
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1,
+                using var pipe = new NamedPipeServerStream(endpoint ?? PipeName, PipeDirection.In, 1,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(token).ConfigureAwait(false);
                 using var timer = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -119,7 +126,14 @@ static class Hooks
         "postToolUseFailure", "afterFileEdit", "subagentStart", "subagentStop", "stop", "sessionEnd"];
     public static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cursor", "hooks.json");
-    static string Command => "& '" + Environment.ProcessPath!.Replace("'", "''") + "' --hook";
+    static string Command => BuildCommand(Environment.ProcessPath!, OperatingSystem.IsWindows());
+    internal static string BuildCommand(string executable, bool windows)
+    {
+        if (executable.Contains('\n') || executable.Contains('\r'))
+            throw new InvalidOperationException("可执行文件路径不能包含换行符。");
+        return windows ? "& '" + executable.Replace("'", "''") + "' --hook"
+                       : "'" + executable.Replace("'", "'\\''") + "' --hook";
+    }
     static bool Ours(JsonNode? item) => item is JsonObject obj && obj["command"]?.ToString() == Command;
 
     public static bool Installed()
@@ -135,7 +149,7 @@ static class Hooks
     // Preserve unrelated rules, and refuse to rewrite JSONC or incompatible schemas.
     public static void Set(bool enabled, string path)
     {
-        using var mutex = new Mutex(false, @"Local\BlueMitts.Configuration");
+        using var mutex = new Mutex(false, Bridge.MutexName("Configuration"));
         if (!mutex.WaitOne(1000)) throw new IOException("配置正被使用，请稍后重试。");
         try
         {
@@ -162,6 +176,8 @@ static class Hooks
             try
             {
                 File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
                 if (old == null) File.Move(temp, path);
                 else
                 {

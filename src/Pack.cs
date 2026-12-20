@@ -7,7 +7,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using System.Windows.Media.Imaging;
 
 namespace BlueMitts;
 
@@ -220,11 +219,7 @@ sealed class Pack
         if (w != width || h != height)
             throw new InvalidDataException($"sprites.png 应为 {width} × {height} 像素，实际为 {w} × {h}。");
         using var stream = CheckedPng(width, height);
-        var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
-        var sheet = decoder.Frames[0];
-        if (sheet.PixelWidth != width || sheet.PixelHeight != height || decoder.Frames.Count != 1)
-            throw new InvalidDataException("图像尺寸或帧数不正确。");
-        return new Atlas(sheet, size, frames, fps);
+        return Atlas.FromPng(stream, size, frames, fps);
     }
 
     internal static Pack Template(Skin skin)
