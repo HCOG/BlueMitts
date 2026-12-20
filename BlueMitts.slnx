@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/BlueMitts.csproj" />
+  <Project Path="tests/BlueMitts.Checks.csproj" />
+</Solution>

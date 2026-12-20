@@ -1,0 +1,28 @@
+{
+  "size": 256,
+  "frames": 32,
+  "actions": [
+    "idle",
+    "busy",
+    "read",
+    "write",
+    "shell",
+    "mcp",
+    "helper",
+    "done",
+    "cancel",
+    "error"
+  ],
+  "fps": [
+    12,
+    16,
+    16,
+    20,
+    20,
+    16,
+    16,
+    20,
+    20,
+    20
+  ]
+}
