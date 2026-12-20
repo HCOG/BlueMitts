@@ -27,9 +27,11 @@ chmod +x "$bin/BlueMitts.Desktop"
 
 # Ad-hoc signing for this machine. No identity, keychain import or notarization.
 for lib in "$bin"/*.dylib; do
-    codesign --force --sign - "$lib"
+    if ! codesign --verify --strict "$lib" 2>/dev/null; then
+        codesign --force --timestamp=none --sign - "$lib"
+    fi
 done
-codesign --force --sign - "$app"
+codesign --force --timestamp=none --sign - "$app"
 codesign --verify --deep --strict "$app"
 
 # Only replace the previous build after the new bundle passes verification.
