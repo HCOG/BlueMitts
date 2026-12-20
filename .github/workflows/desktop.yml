@@ -16,10 +16,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
       - name: Check original WPF and Avalonia desktops
@@ -36,3 +36,11 @@ jobs:
           bin=build/macos/BlueMitts.app/Contents/MacOS/BlueMitts.Desktop
           test "$(echo '{}' | "$bin" --hook)" = '{}'
           "$bin" --self-test
+          "$bin" --quiet &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 3
+          kill -0 "$pid"
+          "$bin" --gallery
+          sleep 2
+          kill -0 "$pid"

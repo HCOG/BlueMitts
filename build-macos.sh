@@ -21,8 +21,10 @@ mkdir -p "$bin" "$app/Contents/Resources"
 cp desktop/Info.plist "$app/Contents/Info.plist"
 cp desktop/BlueMitts.icns "$app/Contents/Resources/"
 plutil -lint "$app/Contents/Info.plist"
+# Keep managed assemblies inside the apphost. Contents/MacOS should contain
+# only native binaries, not loose .NET DLLs that codesign treats as nested code.
 dotnet publish desktop/BlueMitts.Desktop.csproj -c Release -r "$rid" \
-    --self-contained true -p:DebugType=None -o "$bin"
+    --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o "$bin"
 chmod +x "$bin/BlueMitts.Desktop"
 
 # Ad-hoc signing for this machine. No identity, keychain import or notarization.
