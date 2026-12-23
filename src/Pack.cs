@@ -18,6 +18,18 @@ sealed record Skin(string Id, string Name, bool Local = false)
     static readonly string Library = Path.Combine(Folder, "packs");
     internal string FilePath => Path.Combine(Library, "pet-" + Id + ".zip");
 
+    internal string RemovalQuestion(Skin current)
+    {
+        var fallback = Id == current.Id ? $"并切回「{All[0].Name}」" : "";
+        return $"删除「{Name}」({Id}) 的本地副本{fallback}？\n导入时选择的源文件会保留。";
+    }
+
+    internal void DeleteCopy()
+    {
+        if (!Local) throw new InvalidOperationException("内置资源不可删除。");
+        File.Delete(FilePath);
+    }
+
     internal static IEnumerable<Skin> Available()
     {
         foreach (var skin in All) yield return skin;

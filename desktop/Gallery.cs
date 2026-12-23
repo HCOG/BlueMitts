@@ -74,7 +74,7 @@ sealed class Gallery : Window
         MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Brush.Parse("#F3F7FA");
-        remove = Button("移除副本", () => Run(Remove));
+        remove = Button("移除副本", () => Run(() => Remove(selected)));
         prev = Button("上一页", () => { page--; ShowPage(); });
         next = Button("下一页", () => { page++; ShowPage(); });
         pause = Button("暂停预览", () => Play(!clock.IsRunning));
@@ -121,10 +121,11 @@ sealed class Gallery : Window
         Play(true);
     }
 
-    void Reload()
+    void Reload(bool keepPage = false)
     {
         library = Skin.Available().ToArray();
-        page = Math.Max(0, Array.IndexOf(library, selected)) / PageSize;
+        page = keepPage ? Math.Min(page, (library.Length - 1) / PageSize)
+                        : Math.Max(0, Array.IndexOf(library, selected)) / PageSize;
         ShowPage();
         Draw();
     }
@@ -154,7 +155,13 @@ sealed class Gallery : Window
             choice.Width = 228;
             choice.Padding = new Thickness(12,5);
             choice.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            ToolTip.SetTip(choice, skin.Name + " · " + skin.Id);
+            ToolTip.SetTip(choice, skin.Name + " · " + skin.Id + (skin.Local ? " · 右键可删除本地副本" : ""));
+            if (skin.Local)
+            {
+                var delete = new MenuItem { Header = "删除本地副本…" };
+                delete.Click += (_,_) => Run(() => Remove(skin));
+                choice.ContextMenu = new ContextMenu { Items = { delete } };
+            }
             var image = new Image { Width = 50, Height = 50 };
             try
             {
@@ -272,12 +279,11 @@ sealed class Gallery : Window
         if (file?.TryGetLocalPath() is string path) Pack.Template(selected).Write(path, true);
     }
 
-    async Task Remove()
+    async Task Remove(Skin target)
     {
-        if (!selected.Local || !await Program.Prompt($"移除「{selected.Name}」的本地副本并切回{Skin.All[0].Name}？\n导入时选择的源文件会保留。", "移除", this)) return;
-        var path = selected.FilePath;
-        Select(Skin.All[0]);
-        File.Delete(path);
-        Reload();
+        if (!target.Local || !await Program.Prompt(target.RemovalQuestion(selected), "删除", this)) return;
+        target.DeleteCopy();
+        if (target.Id == selected.Id) Select(Skin.All[0]);
+        else Reload(keepPage:true);
     }
 }

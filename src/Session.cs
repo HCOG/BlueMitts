@@ -13,7 +13,6 @@ sealed partial class Program
     const string Standby = "standby";
     Pet? lastFinishing;
     readonly Dictionary<(string,string),long> ended = new();
-    int counter;
     int size = 146;
     bool hidden;
     int demoGeneration;
@@ -44,17 +43,30 @@ sealed partial class Program
         if (timer.Interval != interval) timer.Interval = interval;
     }
 
+    // Fading windows still occupy their numbers. A hidden standby never competes
+    // with a demo and is removed from the dictionary before a real task starts.
+    int NextIndex()
+    {
+        var used = pets.Where(pair => pair.Key != Standby).Select(pair => pair.Value.Index).ToHashSet();
+        int index = 1;
+        while (used.Contains(index)) index++;
+        return index;
+    }
+
     void Forget(Pet pet)
     {
         var key = pets.FirstOrDefault(pair => pair.Value == pet).Key;
         if (key != null) pets.Remove(key);
         if (lastFinishing == pet) lastFinishing = null;
+        // When several endings are processed together, standby may be created
+        // before the old #1 closes. Do not renumber an in-progress conversation.
+        if (pets.Count == 1 && pets.TryGetValue(Standby, out var idle)) idle.SetIndex(1);
     }
 
     void KeepIdle(Pet pet)
     {
         Forget(pet);
-        pet.Rest();
+        pet.Rest(NextIndex());
         pets.Add(Standby, pet);
         if (hidden || pets.Keys.Any(k => k.StartsWith("demo"))) pet.Hide();
         else if (!pet.IsVisible) pet.Show();
@@ -85,12 +97,12 @@ sealed partial class Program
             {
                 pet = lastFinishing;
                 Forget(pet);
-                pet.Rest();
+                pet.Rest(NextIndex());
                 pet.Change(Mood.Busy);
             }
             else
             {
-                var created = CreatePet(++counter, demo);
+                var created = CreatePet(NextIndex(), demo);
                 created.Closed += (_,_) => { Forget(created); Layout(); };
                 pet = created;
             }
@@ -182,7 +194,6 @@ sealed partial class Program
         StopDemo();
         int id = demoGeneration;
         if (pets.TryGetValue(Standby, out var idle)) idle.Hide();
-        if (pets.Count == 0) counter = 0;
         void Play(string chat, Mood mood) =>
             Receive(new Signal("demo"+chat,"",mood,mood >= Mood.Done ? "stop" : "demo","",Environment.TickCount64));
         Play("A",Mood.Read);

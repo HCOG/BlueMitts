@@ -94,10 +94,8 @@ sealed partial class Pet : Window
     public Pet(Atlas atlas, int index, bool demo, Action showMenu)
     {
         this.atlas = atlas;
-        this.index = index;
-        this.demo = demo;
+        SetIndex(index, demo);
         RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.HighQuality);
-        Title = $"BlueMitts {index}";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;

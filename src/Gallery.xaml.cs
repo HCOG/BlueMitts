@@ -38,10 +38,11 @@ public partial class Gallery : Window
     Skin[] library = [];
     int page;
     const int PageSize = 3;
-    void ReloadChoices()
+    void ReloadChoices(bool keepPage = false)
     {
         library = Skin.Available().ToArray();
-        page = Math.Max(0, Array.IndexOf(library, selected)) / PageSize;
+        page = keepPage ? Math.Min(page, (library.Length - 1) / PageSize)
+                        : Math.Max(0, Array.IndexOf(library, selected)) / PageSize;
         ShowPage();
     }
 
@@ -80,6 +81,13 @@ public partial class Gallery : Window
             content.Children.Add(labels);
             var choice = new RadioButton { Content = content, IsChecked = skin == selected, Tag = skin,
                 ToolTip = skin.Name + " · " + skin.Id };
+            if (skin.Local)
+            {
+                var delete = new MenuItem { Header = "删除本地副本…" };
+                delete.Click += (_,_) => ConfirmRemoval(skin);
+                choice.ContextMenu = new ContextMenu { Items = { delete } };
+                choice.ToolTip += " · 右键可删除本地副本";
+            }
             System.Windows.Automation.AutomationProperties.SetName(choice, skin.Name);
             choice.Checked += (_,_) => SelectSkin(skin);
             Choices.Children.Add(choice);
@@ -138,24 +146,23 @@ public partial class Gallery : Window
         }
     }
 
-    void RemovePack(object sender, RoutedEventArgs e)
+    void RemovePack(object sender, RoutedEventArgs e) => ConfirmRemoval(selected);
+
+    void ConfirmRemoval(Skin target)
     {
-        if (!selected.Local || MessageBox.Show(this, $"移除「{selected.Name}」的本地副本并切回{Skin.All[0].Name}？\n导入时选择的源文件会保留。",
-            "移除资源包", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        try { RemoveSelected(); }
+        if (!target.Local || MessageBox.Show(this, target.RemovalQuestion(selected),
+            "删除资源包", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            target.DeleteCopy();
+            bool active = target.Id == selected.Id;
+            if (active) ActivateSkin(Skin.All[0]);
+            ReloadChoices(keepPage: !active);
+        }
         catch (Exception ex) when (Pack.Recoverable(ex))
         {
-            MessageBox.Show(this, "移除失败。\n" + ex.Message, "宠物资源", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "资源操作未完成。\n" + ex.Message, "宠物资源", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-    }
-
-    void RemoveSelected()
-    {
-        if (!selected.Local) return;
-        var path = selected.FilePath;
-        ActivateSkin(Skin.All[0]);
-        try { File.Delete(path); }
-        finally { ReloadChoices(); }
     }
 
     void ActivateSkin(Skin skin, Atlas? next = null)

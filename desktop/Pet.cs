@@ -67,9 +67,7 @@ sealed partial class Pet : Window
     internal Pet(Atlas atlas, int index, bool demo, ContextMenu menu)
     {
         this.atlas = atlas;
-        this.index = index;
-        this.demo = demo;
-        Title = $"BlueMitts {index}";
+        SetIndex(index, demo);
         SystemDecorations = SystemDecorations.None;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         Background = Brushes.Transparent;

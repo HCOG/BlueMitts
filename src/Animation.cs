@@ -58,8 +58,7 @@ sealed partial class Pet
     internal static readonly string[] Captions = ["空闲", "工作中", "查资料", "写代码", "运行命令", "调用 MCP", "子代理", "完成啦", "已取消", "出错了"];
     static readonly string[] colors = ["#BBCADD","#A7BCFF","#FFDA80","#6DE5BD","#77D4FF","#E1B6FF","#95EFD0","#93F2A9","#CCD4E4","#FF9785"];
     Atlas atlas;
-    readonly int index;
-    bool demo;
+    internal int Index { get; private set; }
     long started;
     Mood mood;
     public bool IsEnding => mood >= Mood.Done;
@@ -68,6 +67,13 @@ sealed partial class Pet
     public long BusyAt;
     public string ActiveTool = "";
     public bool Moved;
+
+    internal void SetIndex(int index, bool demo = false)
+    {
+        Index = index;
+        Title = $"BlueMitts {index}";
+        number.Text = (demo ? "演示 " : "") + "#" + index;
+    }
 
     public void SetAtlas(Atlas selected)
     {
@@ -83,7 +89,6 @@ sealed partial class Pet
         started = Now;
         Opacity = 1;
         SetCaption();
-        number.Text = (demo ? "演示 " : "") + "#" + index;
         label.Text = Captions[(int)mood];
         sprite.Source = atlas.Get(mood,0);
     }
@@ -96,9 +101,9 @@ sealed partial class Pet
         BusyAt = Math.Max(Now+180, started+minimum);
     }
 
-    public void Rest()
+    public void Rest(int index)
     {
-        demo = false;
+        SetIndex(index);
         Turn = ActiveTool = "";
         BusyAt = LastSeen = 0;
         Change(Mood.Idle);

@@ -110,9 +110,21 @@ sealed partial class Program
         var first = pets["A"];
         Event("B",Mood.Shell,"preToolUse");
         Check(pets.Count == 2 && first.IsVisible && pets["B"].IsVisible, "Two conversations");
+        Check(first.Index == 1 && pets["B"].Index == 2, "Start numbering at one");
         Event("B",Mood.Done,"stop");
+        Event("overlap");
+        Check(pets["overlap"].Index == 3, "Reserve numbers until the fade completes");
+        Event("overlap",Mood.Cancel,"stop");
         Animate(Pet.Now + 3400);
         Check(pets.Count == 1 && pets["A"] == first, "Close only the finished pet");
+        for (int i = 0; i < 4; i++)
+        {
+            string chat = "short" + i;
+            Event(chat);
+            Check(pets[chat].Index == 2 && first.Index == 1, "Recycle the lowest available number");
+            Event(chat,Mood.Done,"stop");
+            Animate(Pet.Now + 3400);
+        }
         Event("A",Mood.Done,"stop");
         Animate(Pet.Now + 3400);
         Check(pets[Standby] == first && !first.IsEnding, "Keep one idle pet");
@@ -122,7 +134,22 @@ sealed partial class Program
         Event("C",Mood.Error,"stop");
         SetPaused(false);
         Check(pets[Standby] == first && first.IsVisible, "Restore standby");
-        first.Close();
+        Event("D");
+        Event("E");
+        var second = pets["E"];
+        Event("D",Mood.Done,"stop");
+        Animate(Pet.Now + 3400);
+        Check(second.Index == 2, "Keep an active conversation's number");
+        Event("F");
+        Check(pets["F"].Index == 1, "Fill the gap below a running pet");
+        Event("F",Mood.Done,"stop");
+        Event("E",Mood.Done,"stop");
+        Animate(Pet.Now + 3400);
+        Check(pets[Standby] == second && second.Index == 1, "Last finisher returns to one");
+        Demo();
+        Check(!second.IsVisible && pets["demoA"].Index == 1 && pets["demoB"].Index == 2, "Ignore hidden standby in demo");
+        StopDemo();
+        second.Close();
         Animate();
         Check(pets.Count == 0 && !timer.IsEnabled, "Release windows and timer");
     }
